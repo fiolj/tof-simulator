@@ -1,26 +1,28 @@
 # -*- coding: utf-8 -*-
-#
-# This file is part of tof-simulator.
-#
-# tof-simulator is free software: you can redistribute it and/or modify
-# it under the terms of the GNU General Public License as published by
-# the Free Software Foundation, either version 3 of the License, or
-# (at your option) any later version.
-#
-# tof-simulator is distributed in the hope that it will be useful,
-# but WITHOUT ANY WARRANTY; without even the implied warranty of
-# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-# GNU General Public License for more details.
-#
-# You should have received a copy of the GNU General Public License
-# along with tof-simulator.  If not, see <https://www.gnu.org/licenses/>.
+"""
+This file is part of tof-simulator.
+
+tof-simulator is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+tof-simulator is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with tof-simulator.  If not, see <https://www.gnu.org/licenses/>.
+"""
+
 import numpy as np
 from math import sqrt
 from configparser import ConfigParser
 from pathlib import Path
 from .nist_elem import Sustancias
 
-_default_conffile = Path(__file__).resolve().parent / 'tof.conf'
+_default_conffile = Path(__file__).resolve().parent / "tof.conf"
 
 _tof_esquema = r"""
 Diagram of TOF
@@ -39,32 +41,33 @@ Diagram of TOF
 """
 
 _default_param = {
-    's': 1.0,                   # Distance from center to first plate in cm
-    'd': 2.54,                  # Distance between plates in cm (second stage)
-    'D': 105.,                  # Distance of free flight
-    'Vs': 200,                  # Potential Es in eV
-    'Vd': 3000,                 # Potential Ed in eV
-    'ds': 0.1,                  # Radio del spot del laser in cm
-    'dt': 0.008,                # Laser-pulse duration (microsegundos)
-    't0': 0.,                   # Offset in time of TOF (experimental)
-    'r0': 1.e3                  # Radio de abertura después de la extracción
+  "s": 1.0,  # Distance from center to first plate in cm
+  "d": 2.54,  # Distance between plates in cm (second stage)
+  "D": 105.0,  # Distance of free flight
+  "Vs": 200,  # Potential Es in eV
+  "Vd": 3000,  # Potential Ed in eV
+  "ds": 0.1,  # Radio del spot del laser in cm
+  "dt": 0.008,  # Laser-pulse duration (microsegundos)
+  "t0": 0.0,  # Offset in time of TOF (experimental)
+  "r0": 1.0e3,  # Radio de abertura después de la extracción
 }
+
 
 _default_conditions = {
-    'Temperature': 300,
-    'Npoints': 1000000,      # Number of simulation particles
-    'timeprec': 0.002,       # Precision de tiempo (microsegundos)
-    'posdist': 'normal',     # Disribución en posición de la intensidad del láser
-    'tdist': 'normal',       # Distribución en tiempos de la intensidad del láser
-    'v_inicial': 0.          # Velocidad de grupo del gas en sqrt(2*eV)
+  "Temperature": 300,
+  "Npoints": 1000000,  # Number of simulation particles
+  "timeprec": 0.002,  # Precision de tiempo (microsegundos)
+  "posdist": "normal",  # Disribución en posición de la intensidad del láser
+  "tdist": "normal",  # Distribución en tiempos de la intensidad del láser
+  "v_inicial": 0.0,  # Velocidad de grupo del gas en sqrt(2*eV)
 }
 
-localconf = Path().cwd() / 'tof.conf'
+localconf = Path().cwd() / "tof.conf"
 _conffile = localconf if localconf.exists() else _default_conffile
 
 
 def _get_nearest(x, x0):
-  """Find index of value on x nearest to x0, for sorted x  """
+  """Find index of value on x nearest to x0, for sorted x."""
   # imax = np.abs(x - x0).argmin()
   imax = np.searchsorted(x, x0, side="left")
   if x0 - x[imax] > x[imax + 1] - x0:
@@ -75,24 +78,22 @@ def _get_nearest(x, x0):
 
 
 def _get_peak(x, y, N=10):
-  """Calculation of the peak position for the array y.
+  """Calculate the peak position for the array y.
+
   Fits the proximity of the maximum with a parabole to get its maximum
   """
-
   j = y.argmax()
 
-  p = np.polyfit(x[j - N:j + N], y[j - N:j + N], 2)
+  p = np.polyfit(x[j - N : j + N], y[j - N : j + N], 2)
 
-  x0 = np.array([np.sqrt(p[2] / p[0]), -2 * p[2] /
-                p[1], -p[1] / (2 * p[0])]).mean()
+  x0 = np.array([np.sqrt(p[2] / p[0]), -2 * p[2] / p[1], -p[1] / (2 * p[0])]).mean()
   y0 = np.polyval(p, x0)
   imax = _get_nearest(x, x0)  # Find the closest index
-
   return imax, x0, y0
 
 
 def get_one_peak(x, y, fwidth=1 / np.e):
-  """Returns features of a single peak.
+  """Return features of a single peak.
 
   Returns a list with:
 
@@ -105,7 +106,6 @@ def get_one_peak(x, y, fwidth=1 / np.e):
   - Position 1: values of x
 
   - Position 2: values of y
-
   """
   im, xm, ym = _get_peak(x, y)
   yf = fwidth * ym
@@ -116,7 +116,7 @@ def get_one_peak(x, y, fwidth=1 / np.e):
 
 class ToF(object):
   """
-  The ToF object defines and handles all aspects of a Time-of-Flight spectrometer
+  The ToF object defines and handles all aspects of a Time-of-Flight spectrometer.
 
   The following parameters related to the construction and operation are included:
   Distances, voltages, working temperature, particle velocity fields and dispersion,
@@ -155,15 +155,21 @@ class ToF(object):
 
   """
 
-  tof_parameters = ['s', 'd', 'D', 'Vs', 'Vd', 'ds', 'dt', 't0', 'r0']
-  adic_parameters = ['Temperature', 'Npoints', 'timeprec', 'posdist',
-                     'tdist', 'v_inicial']
+  tof_parameters = ["s", "d", "D", "Vs", "Vd", "ds", "dt", "t0", "r0"]
+  adic_parameters = [
+    "Temperature",
+    "Npoints",
+    "timeprec",
+    "posdist",
+    "tdist",
+    "v_inicial",
+  ]
 
   _esquema = _tof_esquema
 
   def __init__(self, substances=None, **kwds):
     """
-    Initialize a ToF object defines and handles all aspects of a Time-of-Flight spectrometer
+    Initialize a ToF object defines and handles all aspects of a Time-of-Flight spectrometer.
 
     Parameters
     ----------
@@ -222,23 +228,21 @@ class ToF(object):
       if masas:
         self.add_substances(masas)
 
-  def add_substances(self, substances, threshold=1.e-3):
+  def add_substances(self, substances, threshold=1.0e-3):
     """Add substances to be simulated.
 
     Parameters
     ----------
-
     substances: str
        Comma-separated string, or list of strings, each substance may have the form            SF5^{+}, SF5^{++}, SF5^+, S^2+
     threshold: float
        Minimum abundance of a given isotope to be included (default 1.e-3).
-
     """
     self.fragments.thr = threshold  # Threshold de los isótopos a incluir
     self.fragments.add(substances)
 
   def remove_substances(self, sustancias):
-    """Remove substances from the simulation
+    """Remove substances from the simulation.
 
     Parameters
     ----------
@@ -255,35 +259,34 @@ class ToF(object):
 
   def load_conf_file(self, fname):
     """Load a configuration file, update tof parameters, and also return masses if present."""
-
     if fname is None:
       return None
 
     if not Path(fname).exists():
-      self._message('Configuration file {0} does not exist'.format(fname))
+      self._message("Configuration file {0} does not exist".format(fname))
       return None
 
     parser = ConfigParser()
     parser.optionxform = str
     parser.read(fname)
 
-    if parser.has_section('tof'):
-      for name, value in parser.items('tof'):
+    if parser.has_section("tof"):
+      for name, value in parser.items("tof"):
         if name in self.tof_parameters:
           self.__dict__[name] = float(value)
 
-    if parser.has_section('condition'):
-      for name, value in parser.items('condition'):
-        if name in ['Temperature', 'timeprec', 'v_inicial']:
+    if parser.has_section("condition"):
+      for name, value in parser.items("condition"):
+        if name in ["Temperature", "timeprec", "v_inicial"]:
           self.__dict__[name] = float(value)
-        elif name == 'Npoints':
+        elif name == "Npoints":
           self.__dict__[name] = int(value)
-        elif name in ['posdist', 'tdist']:
+        elif name in ["posdist", "tdist"]:
           self.__dict__[name] = value
 
     sections = parser.sections()
-    sections.remove('tof')
-    sections.remove('condition')
+    sections.remove("tof")
+    sections.remove("condition")
     m = {}
     for section_name in sections:
       m[section_name] = {}
@@ -295,16 +298,15 @@ class ToF(object):
     return m
 
   def save_conf_file(self, fname, masas={}):
-    """Save configuration data for tof and masses to a file
-    """
+    """Save configuration data for tof and masses to a file."""
     parser = ConfigParser()
     parser.optionxform = str
-    parser.add_section('tof')
-    parser.add_section('condition')
+    parser.add_section("tof")
+    parser.add_section("condition")
     for opt in self.tof_parameters:
-      parser.set('tof', opt, str(self.__dict__[opt]))
+      parser.set("tof", opt, str(self.__dict__[opt]))
     for opt in self.adic_parameters:
-      parser.set('condition', opt, str(self.__dict__[opt]))
+      parser.set("condition", opt, str(self.__dict__[opt]))
 
     if not masas:
       masas = self.fragments
@@ -312,12 +314,12 @@ class ToF(object):
       parser.add_section(m)
       for k, v in list(values.items()):
         parser.set(m, k, str(v))
-    fo = open(fname, 'w')
+    fo = open(fname, "w")
     parser.write(fo)
     fo.close()
 
   def get_tof_parameters(self, explain=False):
-    """Returns the parameters of TOF in a dict.
+    """Parameters of TOF in a dict.
 
     Parameters
     ----------
@@ -333,6 +335,7 @@ class ToF(object):
     return p
 
   def __str__(self):
+    """Representation of TOF object."""
     s = """
 Time-of-Flight
 **************
@@ -353,10 +356,10 @@ Construction parameters:
     return s
 
   def set_initial_distribution(self):
-    """Initial velocity and position distributions"""
+    """Velocity and position distributions at initial time."""
     # Energy in eV  (= k_B * T)
-    U0 = 0.025 * (1.e-10 + self.Temperature) / 300.
-    sigma = np.sqrt(U0)         # Velocity spread (M=1)
+    U0 = 0.025 * (1.0e-10 + self.Temperature) / 300.0
+    sigma = np.sqrt(U0)  # Velocity spread (M=1)
     # velocidades iniciales en la dirección de la extracción
     v_0 = np.random.normal(loc=self.v_inicial, scale=sigma, size=self.Npoints)
     # velocidades iniciales en la dirección perpendicular a la extracción
@@ -364,30 +367,29 @@ Construction parameters:
     v_2 = np.random.normal(loc=0, scale=sigma, size=self.Npoints)
     v_perp = np.sqrt(v_1**2 + v_2**2)
 
-    if self.posdist.lower() == 'normal':
+    if self.posdist.lower() == "normal":
       # Distribución de posiciones: Gaussiana
-      x_0 = np.random.normal(loc=0.0, scale=self.ds / 2., size=self.Npoints)
-      x_0 = np.where(np.abs(x_0) <= self.s, x_0,
-                     x_0 - (x_0 // self.s) * self.s)
+      x_0 = np.random.normal(loc=0.0, scale=self.ds / 2.0, size=self.Npoints)
+      x_0 = np.where(np.abs(x_0) <= self.s, x_0, x_0 - (x_0 // self.s) * self.s)
     else:
       # Distribución de posiciones: Uniforme
       x_0 = (2 * np.random.random_sample(self.Npoints) - 1) * self.ds
 
     # Keep initial velocity and position distributions
     counts, bins_i = np.histogram(v_0, bins=100, density=True)
-    self.v_i = np.array([(bins_i[1:] + bins_i[:-1]) / 2., counts])
+    self.v_i = np.array([(bins_i[1:] + bins_i[:-1]) / 2.0, counts])
     counts, bins_i = np.histogram(x_0, bins=100, density=True)
-    self.x_i = np.array([(bins_i[1:] + bins_i[:-1]) / 2., counts])
+    self.x_i = np.array([(bins_i[1:] + bins_i[:-1]) / 2.0, counts])
     return x_0, v_0, v_perp
 
   def _filter_abertura(self, x0, v0, vp):
-    "Filter particles that may pass through an aberture of radius self.r0"
+    """Filter particles that may pass through an aberture of radius self.r0."""
     t_ext = self.time_of_extract(x0, v0)
     cond = vp * t_ext <= self.r0
     return x0.compress(cond), v0.compress(cond)
 
   def signal(self, particles=None):
-    """Evaluate the signal that would produce the particles in the ToF
+    """Evaluate the signal that would produce the particles in the ToF.
 
     Parameters
     ----------
@@ -419,56 +421,55 @@ Construction parameters:
     return self.times
 
   def calc_signal(self, particles, Time):
-    "Calculo de los histogramas para generar la señal de un grupo de partículas"
+    "Histograms used to generate signal from a group of particles."
 
     # Incerteza en el tiempo inicial (duracion del laser)
-    if self.dt > 1.e-6:
-      if self.tdist.lower() == 'normal':
-        Dt = np.random.normal(loc=0.0, scale=self.dt / 2., size=len(Time))
+    if self.dt > 1.0e-6:
+      if self.tdist.lower() == "normal":
+        Dt = np.random.normal(loc=0.0, scale=self.dt / 2.0, size=len(Time))
       else:
         Dt = 2 * self.dt * np.random.random(len(Time)) - self.dt
     else:
-      Dt = 0.
+      Dt = 0.0
 
-    sm = np.sqrt([p['M'] for p in list(particles.values())])
+    sm = np.sqrt([p["M"] for p in list(particles.values())])
     tmin, tmax = sm.min() * Time.min() - Dt.max(), sm.max() * Time.max() + Dt.max()
-    step = (tmax - tmin) / 20.
+    step = (tmax - tmin) / 20.0
     tmin -= step
     tmax += step
     Nbins = min(int((tmax - tmin) / self.timeprec), 1000)
 
     x = {}
-    x['signal'] = None
+    x["signal"] = None
 
     for k, p in list(particles.items()):
-      hist, bins = np.histogram(sqrt(p["M"]) * Time + Dt,
-                                range=(tmin, tmax), bins=Nbins, density=True)
+      hist, bins = np.histogram(sqrt(p["M"]) * Time + Dt, range=(tmin, tmax), bins=Nbins, density=True)
       x[k] = p["P"] * hist
-      if x['signal'] is None:
-        x['signal'] = x[k].copy()  # Fallaba sin .copy()
+      if x["signal"] is None:
+        x["signal"] = x[k].copy()  # Fallaba sin .copy()
       else:
-        x['signal'] += x[k]
-    x['time'] = np.array((bins[1:] + bins[:-1]) / 2. + self.t0)  # Eje x
+        x["signal"] += x[k]
+    x["time"] = np.array((bins[1:] + bins[:-1]) / 2.0 + self.t0)  # Eje x
     return x
 
-  def mean_times(self, x0=0.):
+  def mean_times(self, x0=0.0):
     """Evaluate the 'main' time of each species, given as if generated in ideal conditions:
 
-      - At time t=0
-      - At rest (null initial velocity)
-      - At a distance x0 from the center of the extraction plates (s = 0)
+    - At time t=0
+    - At rest (null initial velocity)
+    - At a distance x0 from the center of the extraction plates (s = 0)
 
     """
     Time = self.time_of_flight(x0, self.v_inicial)
     m = self.fragments
     for k in m.ListItems:
       s = m[k]
-      if s['q'] >= 1:
-        s['t'] = sqrt(s['M'] / s['q']) * Time + self.t0
+      if s["q"] >= 1:
+        s["t"] = sqrt(s["M"] / s["q"]) * Time + self.t0
       else:
-        s['t'] = 0
+        s["t"] = 0
 
-  def get_statistics_peaks(self, substances='all', fwidth=1 / np.e):
+  def get_statistics_peaks(self, substances="all", fwidth=1 / np.e):
     """Find peaks
 
     Parameters
@@ -481,7 +482,7 @@ Construction parameters:
        fraction of the maximum at which to evaluate the full width.
        For instance, fwidth = 0.5 corresponds to FWHM
     """
-    if substances == 'all':
+    if substances == "all":
       frags = list(self.fragments.ListItems)
     elif substances in self.fragments.ListItems:
       frags = [substances]
@@ -490,17 +491,16 @@ Construction parameters:
 
     peaks = Peaks()
     for m in frags:
-      ind, x, y = get_one_peak(
-          self.times['time'], self.times[m], fwidth=fwidth)
+      ind, x, y = get_one_peak(self.times["time"], self.times[m], fwidth=fwidth)
       peaks[m] = {
-          'index': ind,
-          'position': x[1],
-          'height': y[1],
-          'width': x[2] - x[0],
-          # 'x': x,
-          # 'y': y
-          }
-      
+        "index": ind,
+        "position": x[1],
+        "height": y[1],
+        "width": x[2] - x[0],
+        # 'x': x,
+        # 'y': y
+      }
+
     return peaks
 
   def time_of_extract(self, x_0, v_0):
@@ -510,9 +510,9 @@ Construction parameters:
     self.Ed = self.Vd / self.d
 
     coef = 1.02
-    s0 = (self.s - x_0)
+    s0 = self.s - x_0
     a_s = self.Es
-    if a_s > 1.e-25:
+    if a_s > 1.0e-25:
       Ts = coef / (a_s) * (-v_0 + np.sqrt(np.square(v_0) + 2 * a_s * s0))
     else:
       Ts = coef * s0 / v_0
@@ -525,9 +525,9 @@ Construction parameters:
     self.Ed = self.Vd / self.d
 
     coef = 1.02
-    s0 = (self.s - x_0)
+    s0 = self.s - x_0
     a_s = self.Es
-    if a_s > 1.e-25:
+    if a_s > 1.0e-25:
       Ts = coef / (a_s) * (-v_0 + np.sqrt(np.square(v_0) + 2 * a_s * s0))
     else:
       Ts = coef * s0 / v_0
@@ -541,7 +541,7 @@ Construction parameters:
     #     Ts = coef * (self.s + 0.5 * a_s * t_p**2) / v_s
 
     a_d = self.Ed
-    if a_d > 1.e-25:
+    if a_d > 1.0e-25:
       Td = coef / (a_d) * (-v_s + np.sqrt(np.square(v_s) + (2 * a_d * self.d)))
     else:
       Td = coef * self.d / v_s
@@ -553,10 +553,10 @@ Construction parameters:
   def time_of_flight_bibliog(self, x_0, v_0):
     """Alternative evaluatation of time-of-flight of a particle of mass M=1
     and charge q=1 with initial velocity v_0 and position x_0 (from bibliography)."""
-    q = 1.0                                 # WARNING: All have charge q=1.
+    q = 1.0  # WARNING: All have charge q=1.
     coef = 1.02  # *np.sqrt(2)
 
-    U_0 = np.square(v_0) / 2.
+    U_0 = np.square(v_0) / 2.0
     Us = U_0 + q * (self.s + x_0) * self.Es
     u = np.sqrt(Us + q * self.d * self.Ed)
     us = np.sqrt(Us)
@@ -575,12 +575,12 @@ Construction parameters:
     if self.times is not None:
       # especies ordenadas por masa (menores tiempos)
       ks = list(self.times.keys())
-      ks.remove('time')
-      ks.remove('signal')
+      ks.remove("time")
+      ks.remove("signal")
       mint = np.argmax([self.times[k] for k in ks], axis=1)
       ks = [x for (y, x) in sorted(zip(mint, ks))]
-      ks.insert(0, 'time')
-      ks.append('signal')
+      ks.insert(0, "time")
+      ks.append("signal")
 
       y = np.array([self.times[k] for k in ks])
 
@@ -594,8 +594,8 @@ Construction parameters:
     """Save the signal to a data file"""
     if self.times is not None:
       ks, y = self.data_to_array()
-      header = '  ' + '      '.join(ks)
-      np.savetxt(fname, y.T, fmt='%.5e', header=header)
+      header = "  " + "      ".join(ks)
+      np.savetxt(fname, y.T, fmt="%.5e", header=header)
 
   def make_plot(self, especies=None, fname=None, **kvars):
     """Plot the signals in a "standard" form.
@@ -622,71 +622,80 @@ Construction parameters:
 
     if especies is None:
       especies = self.fragments
-    negative = kvars.get('negative', False)
-    show_grid = kvars.get('show_grid', False)
-    show_title = kvars.get('show_title', False)
-    graph_all = kvars.get('graph_all', kvars.get('show_all', False))
-    if 'show_legend' in kvars:
-      show_legend = kvars['show_legend']
+    negative = kvars.get("negative", False)
+    show_grid = kvars.get("show_grid", False)
+    show_title = kvars.get("show_title", False)
+    graph_all = kvars.get("graph_all", kvars.get("show_all", False))
+    if "show_legend" in kvars:
+      show_legend = kvars["show_legend"]
     else:
-      show_legend = not kvars.get('hide_legend', False)
+      show_legend = not kvars.get("hide_legend", False)
 
-    fig = figure(num='tof', figsize=(11, 7))
+    fig = figure(num="tof", figsize=(11, 7))
     fig.clf()
     ax = fig.add_subplot(111)
     if negative:
-      signo = -1.
+      signo = -1.0
     else:
-      signo = 1.
+      signo = 1.0
 
     Labels = []
-    for k, p in sorted(list(especies.items()), key=lambda x: x[1]['M']):
-      l = p.get('L', k)
+    for k, p in sorted(list(especies.items()), key=lambda x: x[1]["M"]):
+      l = p.get("L", k)
       pico = self.times[k].argmax()
 
       Labels.append((l, pico))
       if graph_all:
-        ax.plot(self.times['time'], signo * self.times[k], lw=4, label=l)
+        ax.plot(self.times["time"], signo * self.times[k], lw=4, label=l)
 
-    y = signo * np.array(self.times['signal'])
+    y = signo * np.array(self.times["signal"])
 
     if show_legend and not graph_all:
-      ax.plot(self.times['time'], y, '-ok', markersize=2)
+      ax.plot(self.times["time"], y, "-ok", markersize=2)
 
-      xlims = (max(self.times['time'].min(), 0),
-               self.times['time'].max())
-      Deltax = (xlims[1] - xlims[0]) / 20.
+      xlims = (max(self.times["time"].min(), 0), self.times["time"].max())
+      Deltax = (xlims[1] - xlims[0]) / 20.0
       ylims = ax.get_ylim()
-      Deltay = (ylims[1] - ylims[0]) / 30.
+      Deltay = (ylims[1] - ylims[0]) / 30.0
       ax.set_ylim(ylims[0] - Deltay, ylims[1] + Deltay)
       ax.set_xlim(xlims[0] - Deltax, xlims[1] + Deltax)
-      legbox = dict(facecolor='red', alpha=0.5, linewidth=2)
+      legbox = dict(facecolor="red", alpha=0.5, linewidth=2)
       dx = 1
       for l, p in Labels:
-        xt = self.times['time'][p] + dx * Deltax
+        xt = self.times["time"][p] + dx * Deltax
         yt = y[p] - Deltay
-        ax.text(xt, yt, l,
-                horizontalalignment='center', bbox=legbox, fontsize='large')
+        ax.text(
+          xt,
+          yt,
+          l,
+          horizontalalignment="center",
+          bbox=legbox,
+          fontsize="large",
+        )
         dx = -dx
     else:
-      ax.plot(self.times['time'], y, '-ok', markersize=2)
+      ax.plot(self.times["time"], y, "-ok", markersize=2)
 
     ax.set_xlabel(r" $t(\mu s)$", fontsize="x-large")
-    ax.set_ylabel(r"$\rho(t)$", fontsize='x-large')
+    ax.set_ylabel(r"$\rho(t)$", fontsize="x-large")
     ncol = max((len(list(especies.keys())) - 2) // 6 + 1, 1)
     if show_legend:
-      ax.legend(loc='best', title='$T={0}^{{\\circ}}K$'.format(
-          self.Temperature), framealpha=0.5, ncol=ncol)
+      ax.legend(
+        loc="best",
+        title="$T={0}^{{\\circ}}K$".format(self.Temperature),
+        framealpha=0.5,
+        ncol=ncol,
+      )
 
     if show_title:
-      legtitle = 'TOF parameters\n'
+      legtitle = "TOF parameters\n"
       for k, val in self.get_tof_parameters().items():
-        legtitle += r'${0}={1:.2f}$  '.format(k, val)
+        legtitle += r"${0}={1:.2f}$  ".format(k, val)
       ax.set_title(legtitle)
 
     ax.grid(visible=show_grid)
     if fname is not None:
-      fig.savefig(fname, bbox_inches='tight')
+      fig.savefig(fname, bbox_inches="tight")
     return fig
 
 
@@ -710,7 +719,7 @@ class Peaks(dict):
   """
 
   def __init__(self):
-    self.headers = ['index', 'position', 'height', 'width']
+    self.headers = ["index", "position", "height", "width"]
 
   def tolist(self):
     """Returns a list with the data describing the peaks. The form is:
@@ -720,13 +729,13 @@ class Peaks(dict):
     return peaks
 
   def __str__(self):
-    """Nicer printing of peak information
-    """
+    """Nicer printing of peak information"""
     L = self.tolist()
-    headers = ['Substance'] + self.headers
+    headers = ["Substance"] + self.headers
     try:
       from tabulate import tabulate
-      return "\n" + tabulate(L, headers=headers, tablefmt='simple')
+
+      return "\n" + tabulate(L, headers=headers, tablefmt="simple")
     except BaseException:
       s = " ".join([h.center(15) for h in headers])
       s += "\n" + " ".join([15 * "-" for h in header]) + "\n"
